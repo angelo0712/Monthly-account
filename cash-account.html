@@ -1,0 +1,410 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monthly Cash Account</title>
+  <style>
+    :root { color-scheme: light; --ink:#172b4d; --muted:#5e6c84; --line:#dfe4ec; --blue:#1769aa; --bg:#f4f6f9; --green:#147d52; --red:#b42318; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:1380px; margin:auto; padding:24px 18px 48px; }
+    h1 { margin:0 0 4px; font-size:clamp(1.6rem,3vw,2.1rem); }
+    h2 { margin:0 0 14px; font-size:1.15rem; }
+    h3 { margin:0; font-size:.96rem; }
+    .muted,.note { color:var(--muted); }
+    .panel { margin-top:18px; padding:18px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+    .toolbar,.summary,.accounts,.account-head,.account-row,.totals { display:grid; gap:12px; }
+    .toolbar { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); align-items:end; }
+    .accounts { grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr); align-items:start; }
+    .account-head,.account-row { grid-template-columns:minmax(100px,1fr) 70px 100px 120px; gap:7px; align-items:center; }
+    .account-head { padding:0 7px 7px; color:var(--muted); font-size:.76rem; text-align:right; }
+    .account-head span:first-child { text-align:left; }
+    .account-row { padding:5px 7px; border-top:1px solid #edf0f4; }
+    .account-row .name { overflow-wrap:anywhere; }
+    .account-row input { width:100%; min-width:0; height:32px; padding:4px 6px; border:1px solid #c7d0dc; border-radius:5px; font:inherit; text-align:right; }
+    .account-row .item-name { min-width:0; overflow-wrap:anywhere; }
+    .account-row .num { text-align:right; font-variant-numeric:tabular-nums; }
+    .account-row .edit-name { text-align:left; }
+    .account-row .remove-item { padding:4px 7px; min-height:30px; background:#fff0ef; color:var(--red); }
+    .account-row.editing { grid-template-columns:minmax(100px,1fr) 70px 100px 120px auto; }
+    .section-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .section-title input { min-width:0; flex:1; padding:5px 7px; border:1px solid #c7d0dc; border-radius:5px; font:inherit; font-weight:700; }
+    .section-edit-actions { display:flex; gap:6px; align-items:center; }
+    .section-edit-actions button { min-height:30px; padding:4px 8px; font-size:.82rem; }
+    label { display:block; margin-bottom:5px; font-weight:650; }
+    input,button { font:inherit; }
+    input[type="date"],input[type="month"],input[type="number"] { min-height:38px; padding:7px 9px; border:1px solid #aeb8c6; border-radius:6px; background:#fff; color:var(--ink); }
+    input:focus { outline:3px solid #1769aa30; border-color:var(--blue); }
+    .section { margin-top:12px; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+    .section-title { padding:8px 10px; background:#f0f4f8; border-bottom:1px solid var(--line); }
+    .section-total { display:flex; justify-content:space-between; padding:8px 10px; background:#f8fafc; border-top:1px solid var(--line); font-weight:700; }
+    .summary { grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
+    .card { padding:12px; border:1px solid var(--line); border-radius:8px; }
+    .card span { display:block; color:var(--muted); font-size:.84rem; }
+    .card strong { display:block; margin-top:3px; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+    .totals { grid-template-columns:repeat(2,minmax(240px,1fr)); }
+    .total-box { padding:12px; border:1px solid var(--line); border-radius:8px; }
+    .total-line { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid #edf0f4; }
+    .total-line:last-child { border-bottom:0; font-weight:750; }
+    .actions { display:flex; flex-wrap:wrap; gap:9px; }
+    button { min-height:38px; padding:8px 13px; border:0; border-radius:6px; background:var(--blue); color:white; font-weight:650; cursor:pointer; }
+    button.secondary { background:#e9eef5; color:var(--ink); }
+    button:hover { filter:brightness(.93); }
+    .notice { min-height:1.3em; margin:9px 0 0; color:var(--red); }
+    .table-wrap { overflow:auto; }
+    table { width:100%; border-collapse:collapse; min-width:650px; }
+    th,td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; }
+    th { color:var(--muted); font-size:.8rem; }
+    th.num,td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .month-categories { margin-top:16px; }
+    .positive { color:var(--green); } .negative { color:var(--red); }
+    @media(max-width:850px) { .accounts { grid-template-columns:1fr; } }
+    @media(max-width:520px) { main { padding:16px 10px 32px; } .panel { padding:12px; } .account-head,.account-row { grid-template-columns:minmax(70px,1fr) 45px 65px 76px; gap:4px; font-size:.82rem; } .account-row.editing { grid-template-columns:minmax(70px,1fr) 40px 58px 68px auto; } .account-row input { padding:4px 3px; } .totals { grid-template-columns:1fr; } }
+    @media print { body { background:#fff; font-size:10pt; } main { max-width:none; padding:0; } .panel { border:0; padding:8px 0; margin-top:8px; } .no-print { display:none!important; } .accounts { grid-template-columns:1.25fr .9fr; }     .account-row input { border:0; padding:0; height:auto; } .section { break-inside:avoid; } .month-categories { break-before:page; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Monthly Cash Account</h1>
+      <div class="muted">Daily entries follow your reference sheet. Totals and balances compile by month. Data is stored locally on this device.</div>
+    </header>
+
+    <section class="panel no-print">
+      <div class="toolbar">
+        <div><label for="entryDate">Daily account date</label><input id="entryDate" type="date"></div>
+        <div><label for="startBalance">Opening balance before first recorded day (₹)</label><input id="startBalance" type="number" min="0" step="0.01" value="0"></div>
+        <div class="note">For priced items, enter quantity and price; amount is calculated automatically. Rows without a price use direct amount entry. Use each section’s Edit button to rename it/items or add and remove items.</div>
+      </div>
+      <p id="message" class="notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="dailyTitle">
+      <div class="toolbar">
+        <div><h2 id="dailyTitle">Daily cash account</h2><div id="dayLabel" class="muted"></div></div>
+        <div class="actions no-print"><button id="submitDay" type="button">Submit day’s entry</button><button id="clearDay" class="secondary" type="button">Clear this day</button><button id="printDay" class="secondary" type="button">Print daily sheet</button></div>
+      </div>
+      <div class="accounts">
+        <div>
+          <div class="account-head"><span>Income / cash received</span><span>Qty</span><span>Price (₹)</span><span>Amount (₹)</span></div>
+          <div id="incomeGroups"></div>
+          <div class="section-total"><span>Total cash received</span><span id="incomeTotal">₹ 0.00</span></div>
+        </div>
+        <div>
+          <div class="account-head"><span>Deposits / expenses</span><span>Qty</span><span>Price (₹)</span><span>Amount (₹)</span></div>
+          <div id="outgoingGroups"></div>
+          <div class="section-total"><span>Total deposits / expenses</span><span id="outgoingTotal">₹ 0.00</span></div>
+        </div>
+      </div>
+      <div class="totals" style="margin-top:16px">
+        <div class="total-box" aria-label="Cash available">
+          <div class="total-line"><span>Total received</span><strong id="leftTotal">₹ 0.00</strong></div>
+          <div class="total-line"><span>Opening balance</span><strong id="dayOpening">₹ 0.00</strong></div>
+          <div class="total-line"><span>Grand total</span><strong id="availableTotal">₹ 0.00</strong></div>
+        </div>
+        <div class="total-box" aria-label="Cash remaining">
+          <div class="total-line"><span>Total deposits / expenses</span><strong id="rightTotal">₹ 0.00</strong></div>
+          <div class="total-line"><span>Closing balance</span><strong id="dayClosing">₹ 0.00</strong></div>
+          <div class="total-line"><span>Grand total</span><strong id="reconciledTotal">₹ 0.00</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="monthTitle">
+      <div class="toolbar">
+        <div><h2 id="monthTitle">Monthly compilation</h2><label for="monthPicker">Select month</label><input id="monthPicker" type="month"></div>
+        <div class="actions no-print"><button id="exportMonth" type="button">Download monthly CSV</button><button id="printMonth" class="secondary" type="button">Print monthly report</button></div>
+      </div>
+      <div class="summary" style="margin-top:14px">
+        <div class="card"><span>Opening balance</span><strong id="monthOpening">₹ 0.00</strong></div>
+        <div class="card"><span>Total cash received</span><strong id="monthIncome">₹ 0.00</strong></div>
+        <div class="card"><span>Total deposits / expenses</span><strong id="monthOutgoing">₹ 0.00</strong></div>
+        <div class="card"><span>Closing balance</span><strong id="monthClosing">₹ 0.00</strong></div>
+      </div>
+      <h3 style="margin:20px 0 8px">Daily totals</h3>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th class="num">Received</th><th class="num">Deposits / expenses</th><th class="num">Opening balance</th><th class="num">Closing balance</th></tr></thead><tbody id="dailyRows"></tbody></table><div id="noDays" class="muted" style="padding:12px" hidden>No daily entries saved for this month.</div></div>
+      <div class="month-categories">
+        <h3 style="margin:0 0 8px">Category totals for the month</h3>
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Item sold</th><th class="num">No of items</th><th class="num">Price (₹)</th></tr></thead><tbody id="categoryRows"></tbody></table></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      'use strict';
+      var KEY = 'monthlyCashAccount.reference.v3';
+      var LEGACY_KEY = 'monthlyCashAccount.reference.v2';
+      var incomeGroups = [
+        { id:'refill-sales', title:'Refill Sales', rows:[['refill_14_2','14.2',1077],['refill_19','19',3340],['refill_5kg_r','5kg r',394],['refill_5kg_b1','5kg b',909.5],['refill_10kg','10kg',787.5],['refill_5kg_b2','5kg b',2030.5]] },
+        { id:'accessories', title:'Accessories', editable:true, rows:[['acc_booklet','booklet',50],['acc_stove','stove',990],['acc_hp','HP',150],['acc_lighter','Lighter',200],['acc_apron','Apron',270],['acc_trolley','Trolley',210],['acc_stove_2_burner','stove 2 burner',2500],['acc_cooktop','cooktop',650],['acc_cover','cover',10],['acc_fire_punch','fire punch',530],['acc_flame_lighter','flame lighter',200],['acc_single_burner','single burner',1050],['acc_pmuy_hp','PMUY HP',100],['acc_regulator','Regulator',200]] },
+        { id:'security-received', title:'Security Received', editable:true, rows:[['security_exempted_6','exempted 6',11833],['security_itv_dbc','ITV DBC',3050],['security_19kg_sbc','19KG SBC',5050],['security_19kg_dbc','19KG DBC',5050]] },
+        { id:'transport-income', title:'Tpt Income', direct:[['tpt_income','Tpt Income']] },
+        { id:'other-income', title:'Other Income', editable:true, rows:[['other_mandatory','Mandatory',118]] },
+        { id:'bank-withdrawal', title:'Bank Withdrawal', editable:true, direct:[['withdraw_iocl','IOCL TRANSFER'],['withdraw_surplus','Surplus'],['withdraw_accessories','Accessories']] }
+      ];
+      var outgoingGroups = [
+        { id:'bank-deposit', title:'Bank Deposit', editable:true, direct:[['deposit_cash','By Cash'],['deposit_online','Online'],['deposit_others','Others']] },
+        { id:'office-expense', title:'Office Expense', editable:true, direct:[['expense_casual_labour','Casual Labour'],['expense_auditor','Auditor Expense'],['expense_weigh_repair','Weigh repair']] },
+        { id:'iocl-transfer', title:'IOCL TRANSFER', editable:true, direct:[['transfer_surplus','Surplus'],['transfer_accessories','Accessories'],['transfer_digital_payment','Digital Payment']] }
+      ];
+      var state = { startBalance:0, days:{}, incomeGroups:incomeGroups, outgoingGroups:outgoingGroups };
+      var dateInput = document.getElementById('entryDate');
+      var monthPicker = document.getElementById('monthPicker');
+      var message = document.getElementById('message');
+      var currentDate = '';
+      var editingGroups = {};
+      var draftDay = blankDay();
+      var draftDays = {};
+      var dirtyDays = {};
+
+      function today() { var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+      function fmt(value) { return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+      function countFmt(value) { return Number(value||0).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+      function rs(value) { return '₹ '+fmt(value); }
+      function allRows(groups, side) { var a=[]; groups.forEach(function(g){ (g.rows||[]).forEach(function(r){a.push({key:r[0],name:r[1],legacyRate:r[2],kind:'direct',side:g.title,sideType:side,groupId:g.id});}); (g.direct||[]).forEach(function(r){a.push({key:r[0],name:r[1],kind:'direct',side:g.title,sideType:side,groupId:g.id});}); }); return a; }
+      var incomeRows=[], outgoingRows=[];
+      function rebuildRows() { incomeRows=allRows(incomeGroups,'Received'); outgoingRows=allRows(outgoingGroups,'Deposits / expenses'); }
+      function validGroups(groups) {
+        return Array.isArray(groups) && groups.every(function(g) {
+          return g && typeof g.id==='string' && typeof g.title==='string' && Array.isArray(g.rows||[]) && Array.isArray(g.direct||[]) &&
+            (g.rows||[]).every(function(r){return Array.isArray(r)&&typeof r[0]==='string'&&typeof r[1]==='string';}) &&
+            (g.direct||[]).every(function(r){return Array.isArray(r)&&typeof r[0]==='string'&&typeof r[1]==='string';});
+        });
+      }
+      function safeLoad() {
+        try {
+          var raw=localStorage.getItem(KEY),legacyRaw=localStorage.getItem(LEGACY_KEY),legacy=false;
+          if(!raw){raw=legacyRaw;legacy=!!raw;}
+          if(!raw) { rebuildRows(); return; }
+          var data=JSON.parse(raw);
+          if(!data || !data.days || typeof data.days!=='object' || !Number.isFinite(Number(data.startBalance))) throw new Error('Saved cash account data is not valid.');
+          if(data.incomeGroups&&!validGroups(data.incomeGroups)) throw new Error('Saved income sections are not valid.');
+          if(data.outgoingGroups&&!validGroups(data.outgoingGroups)) throw new Error('Saved deposit and expense sections are not valid.');
+          state.startBalance=Number(data.startBalance); state.days=data.days;
+          incomeGroups=data.incomeGroups||incomeGroups; outgoingGroups=data.outgoingGroups||outgoingGroups;
+          state.incomeGroups=incomeGroups; state.outgoingGroups=outgoingGroups; rebuildRows();
+          if(legacy) {
+            Object.keys(state.days).forEach(function(date) {
+              var values=state.days[date].values||{};
+              incomeRows.concat(outgoingRows).forEach(function(row) {
+                var old=values[row.key]; if(old&&old.qty!=null) {
+                  old.amount=Number(old.qty||0)*Number(old.rate==null?row.legacyRate||0:old.rate);
+                }
+              });
+            });
+            save();
+          } else if(legacyRaw) {
+            var oldData=JSON.parse(legacyRaw),copiedRate=false;
+            if(oldData&&oldData.days) Object.keys(oldData.days).forEach(function(date) {
+              if(!state.days[date]||!oldData.days[date].values)return;
+              var currentValues=state.days[date].values,oldValues=oldData.days[date].values;
+              incomeRows.concat(outgoingRows).forEach(function(row) {
+                var previous=oldValues[row.key],current=currentValues[row.key];
+                if(previous) {
+                  if(!current)current=currentValues[row.key]={};
+                  if(current.qty==null&&previous.qty!=null){current.qty=previous.qty;copiedRate=true;}
+                  if(current.rate==null&&previous.rate!=null){current.rate=previous.rate;copiedRate=true;}
+                }
+              });
+            });
+            if(copiedRate)save();
+          }
+        } catch(e) { message.textContent='Could not read saved data: '+e.message; }
+      }
+      function save() {
+        try { state.incomeGroups=incomeGroups; state.outgoingGroups=outgoingGroups; localStorage.setItem(KEY,JSON.stringify(state)); message.textContent='Saved on this device.'; }
+        catch(e) { message.textContent='Could not save on this device: '+e.message; }
+      }
+      function blankDay() { return { values:{} }; }
+      function cloneDay(day) { return JSON.parse(JSON.stringify(day||blankDay())); }
+      function loadDraft(date) { currentDate=date; draftDay=cloneDay(draftDays[date]||state.days[date]||blankDay()); }
+      function currentDay() { return draftDay; }
+      function amountFor(row, day) {
+        var v=day.values[row.key]||{};
+        if(row.legacyRate!=null||v.rate!=null) {
+          if(v.qty!=null) return Number(v.qty||0)*Number(v.rate==null?row.legacyRate||0:v.rate);
+        }
+        return Number(v.amount||0);
+      }
+      function sumRows(rows, day) { return rows.reduce(function(s,r){return s+amountFor(r,day);},0); }
+      function dayOpening(date) {
+        var balance=state.startBalance;
+        Object.keys(state.days).filter(function(d){return d<date;}).sort().forEach(function(d){ var day=state.days[d]; balance+=sumRows(incomeRows,day)-sumRows(outgoingRows,day); });
+        return balance;
+      }
+      function createAmountInput(row, value, attr) {
+        var input=document.createElement('input'); input.type=attr==='amount'?'number':'text'; if(attr==='amount'){input.min='0';input.step='0.01';} input.inputMode='decimal'; input.value=value; input.setAttribute('aria-label',row.name+' '+attr); input.dataset.key=row.key; input.dataset.field=attr; if(attr==='rate')input.title='Unit price; the amount is quantity multiplied by price.'; if(attr==='qty')input.title='Enter quantity; the amount is quantity multiplied by price.'; return input;
+      }
+      function appendQuantityField(line,row,value) {
+        if(value!=null||row.legacyRate!=null) line.appendChild(createAmountInput(row,value==null?0:value,'qty'));
+        else { var empty=document.createElement('span'); empty.setAttribute('aria-hidden','true'); line.appendChild(empty); }
+      }
+      function appendPriceField(line,row,value) {
+        if(value!=null||row.legacyRate!=null) line.appendChild(createAmountInput(row,value==null?row.legacyRate:value,'rate'));
+        else { var empty=document.createElement('span'); empty.setAttribute('aria-hidden','true'); line.appendChild(empty); }
+      }
+      function drawGroups(container, groups, rows, day) {
+        container.replaceChildren();
+        groups.forEach(function(group){
+          var isEditing=!!editingGroups[group.id];
+          var section=document.createElement('div'); section.className='section';
+          var title=document.createElement('div'); title.className='section-title';
+          if(isEditing) {
+            var titleInput=document.createElement('input'); titleInput.value=group.title; titleInput.maxLength=60; titleInput.setAttribute('aria-label','Section name'); titleInput.dataset.sectionId=group.id; title.appendChild(titleInput);
+          } else { var h=document.createElement('h3'); h.textContent=group.title; title.appendChild(h); }
+          if(group.editable) {
+            var actions=document.createElement('div'); actions.className='section-edit-actions';
+            if(isEditing) { var add=document.createElement('button'); add.type='button'; add.textContent='Add item'; add.dataset.action='add-item'; add.dataset.sectionId=group.id; actions.appendChild(add); }
+            var edit=document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent=isEditing?'Done':'Edit'; edit.dataset.action='toggle-edit'; edit.dataset.sectionId=group.id; actions.appendChild(edit); title.appendChild(actions);
+          }
+          section.appendChild(title);
+          (group.rows||[]).forEach(function(item){
+            if((group.archived||[]).indexOf(item[0])!==-1)return;
+            var row=rows.filter(function(r){return r.key===item[0];})[0]; if(!row)return;
+            var v=day.values[row.key]||{}, line=document.createElement('div'); line.className='account-row';
+            if(isEditing) {
+              var nameInput=document.createElement('input'); nameInput.className='edit-name'; nameInput.value=row.name; nameInput.maxLength=60; nameInput.setAttribute('aria-label','Item name'); nameInput.dataset.itemKey=row.key; nameInput.dataset.sectionId=group.id; line.appendChild(nameInput);
+              appendQuantityField(line,row,v.qty);
+              appendPriceField(line,row,v.rate);
+              if(row.legacyRate!=null||v.rate!=null) { var calculated=document.createElement('span'); calculated.className='num'; calculated.textContent=fmt(amountFor(row,day)); calculated.setAttribute('aria-label',row.name+' calculated amount'); line.appendChild(calculated); }
+              else line.appendChild(createAmountInput(row,v.amount||0,'amount'));
+              var remove=document.createElement('button'); remove.type='button'; remove.className='remove-item'; remove.textContent='Remove'; remove.dataset.action='remove-item'; remove.dataset.itemKey=row.key; remove.dataset.sectionId=group.id; remove.setAttribute('aria-label','Remove '+row.name); line.appendChild(remove);
+              line.className+=' editing';
+            } else {
+              var name=document.createElement('span'); name.className='item-name'; name.textContent=row.name; line.appendChild(name);
+              appendQuantityField(line,row,v.qty);
+              appendPriceField(line,row,v.rate);
+              if(row.legacyRate!=null||v.rate!=null) { var calculated=document.createElement('span'); calculated.className='num'; calculated.textContent=fmt(amountFor(row,day)); calculated.setAttribute('aria-label',row.name+' calculated amount'); line.appendChild(calculated); }
+              else line.appendChild(createAmountInput(row,v.amount||0,'amount'));
+            }
+            section.appendChild(line);
+          });
+          (group.direct||[]).forEach(function(item){
+            if((group.archived||[]).indexOf(item[0])!==-1)return;
+            var row=rows.filter(function(r){return r.key===item[0];})[0]; if(!row)return;
+            var v=day.values[row.key]||{},line=document.createElement('div'); line.className='account-row';
+            if(isEditing) {
+              var nameInput=document.createElement('input'); nameInput.className='edit-name'; nameInput.value=row.name; nameInput.maxLength=60; nameInput.setAttribute('aria-label','Item name'); nameInput.dataset.itemKey=row.key; nameInput.dataset.sectionId=group.id; line.appendChild(nameInput);
+              appendQuantityField(line,row,v.qty);
+              appendPriceField(line,row,v.rate);
+              if(row.legacyRate!=null||v.rate!=null) { var calculated=document.createElement('span'); calculated.className='num'; calculated.textContent=fmt(amountFor(row,day)); calculated.setAttribute('aria-label',row.name+' calculated amount'); line.appendChild(calculated); }
+              else line.appendChild(createAmountInput(row,v.amount||0,'amount'));
+              var remove=document.createElement('button'); remove.type='button'; remove.className='remove-item'; remove.textContent='Remove'; remove.dataset.action='remove-item'; remove.dataset.itemKey=row.key; remove.dataset.sectionId=group.id; remove.setAttribute('aria-label','Remove '+row.name); line.appendChild(remove);
+              line.className+=' editing';
+            } else {
+              var name=document.createElement('span'); name.className='item-name'; name.textContent=row.name; line.appendChild(name);
+              appendQuantityField(line,row,v.qty);
+              appendPriceField(line,row,v.rate);
+              if(row.legacyRate!=null||v.rate!=null) { var calculated=document.createElement('span'); calculated.className='num'; calculated.textContent=fmt(amountFor(row,day)); calculated.setAttribute('aria-label',row.name+' calculated amount'); line.appendChild(calculated); }
+              else line.appendChild(createAmountInput(row,v.amount||0,'amount'));
+            }
+            section.appendChild(line);
+          });
+          var subtotal=sumRows(rows.filter(function(r){return r.groupId===group.id;}),day), foot=document.createElement('div'); foot.className='section-total';
+          var label=document.createElement('span'); label.textContent=group.title+' total'; var amountEl=document.createElement('span'); amountEl.textContent=rs(subtotal); foot.appendChild(label); foot.appendChild(amountEl); section.appendChild(foot); container.appendChild(section);
+        });
+      }
+      function renderDaily() {
+        currentDate=dateInput.value; if(!currentDate) return;
+        var day=currentDay(), opening=dayOpening(currentDate), received=sumRows(incomeRows,day), outgoing=sumRows(outgoingRows,day), available=opening+received, closing=available-outgoing;
+        document.getElementById('dayLabel').textContent=new Date(currentDate+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+        drawGroups(document.getElementById('incomeGroups'),incomeGroups,incomeRows,day); drawGroups(document.getElementById('outgoingGroups'),outgoingGroups,outgoingRows,day);
+        document.getElementById('incomeTotal').textContent=rs(received); document.getElementById('outgoingTotal').textContent=rs(outgoing);
+        document.getElementById('leftTotal').textContent=rs(received); document.getElementById('dayOpening').textContent=rs(opening); document.getElementById('availableTotal').textContent=rs(available);
+        document.getElementById('rightTotal').textContent=rs(outgoing); document.getElementById('dayClosing').textContent=rs(closing); document.getElementById('reconciledTotal').textContent=rs(available);
+        document.getElementById('dayClosing').className=closing<0?'negative':'positive';
+        document.getElementById('startBalance').value=Number(state.startBalance).toFixed(2);
+      }
+      function renderMonth() {
+        var month=monthPicker.value; if(!month) return;
+        var dates=Object.keys(state.days).filter(function(d){return d.slice(0,7)===month;}).sort();
+        var opening=dayOpening(month+'-01'), received=0,outgoing=0;
+        dates.forEach(function(d){received+=sumRows(incomeRows,state.days[d]);outgoing+=sumRows(outgoingRows,state.days[d]);});
+        var closing=opening+received-outgoing;
+        document.getElementById('monthOpening').textContent=rs(opening); document.getElementById('monthIncome').textContent=rs(received); document.getElementById('monthOutgoing').textContent=rs(outgoing); document.getElementById('monthClosing').textContent=rs(closing);
+        var body=document.getElementById('dailyRows'); body.replaceChildren();
+        dates.forEach(function(d){
+          var day=state.days[d],open=dayOpening(d),inc=sumRows(incomeRows,day),out=sumRows(outgoingRows,day),tr=document.createElement('tr');
+          [d,rs(inc),rs(out),rs(open),rs(open+inc-out)].forEach(function(v,i){var td=document.createElement('td');td.textContent=v;if(i>0)td.className='num';tr.appendChild(td);});body.appendChild(tr);
+        });
+        document.getElementById('noDays').hidden=dates.length>0;
+        var cats=document.getElementById('categoryRows');
+        dates.forEach(function(date) {
+          var day=state.days[date];
+          incomeRows.forEach(function(row) {
+            var v=day.values[row.key]||{},quantity=Number(v.qty||0);
+            if(quantity<=0)return;
+            var price=v.rate==null?row.legacyRate:v.rate,tr=document.createElement('tr');
+            [date,row.side+' — '+row.name,countFmt(quantity),price==null?'—':fmt(price)].forEach(function(value,index){var td=document.createElement('td');td.textContent=value;if(index>1)td.className='num';tr.appendChild(td);});
+            cats.appendChild(tr);
+          });
+        });
+      }
+      function render() { renderDaily(); renderMonth(); }
+      function csvCell(value) { return '"'+String(value==null?'':value).replace(/"/g,'""')+'"'; }
+      function exportMonth() {
+        var month=monthPicker.value;if(!month){message.textContent='Select a month to export.';return;}
+        var dates=Object.keys(state.days).filter(function(d){return d.slice(0,7)===month;}).sort(), rows=[['Monthly Cash Account',month],['Opening balance',dayOpening(month+'-01').toFixed(2)],[],['Date','Side','Category','Item','Quantity','Price','Amount','Opening balance','Closing balance']];
+        dates.forEach(function(d){var day=state.days[d],open=dayOpening(d),inc=sumRows(incomeRows,day),out=sumRows(outgoingRows,day);incomeRows.concat(outgoingRows).forEach(function(row){var v=day.values[row.key]||{},amount=amountFor(row,day),price=v.rate==null?row.legacyRate:v.rate;if(amount||v.rate!=null){rows.push([d,row.sideType,row.side,row.name,v.qty==null?'':Number(v.qty),price==null?'':Number(price).toFixed(2),amount.toFixed(2),'','']);}});rows.push([d,'Daily totals','','','','','',open.toFixed(2),(open+inc-out).toFixed(2)]);});
+        rows.push([],['Monthly received total','','','','','',receivedFor(month).toFixed(2),'',''],['Monthly deposits / expenses total','','','','','',outgoingFor(month).toFixed(2),'',''],['Monthly balances','','','','','','',dayOpening(month+'-01').toFixed(2),(dayOpening(month+'-01')+receivedFor(month)-outgoingFor(month)).toFixed(2)]);
+        var blob=new Blob(['\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='cash-account-'+month+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+      }
+      function receivedFor(month) { return Object.keys(state.days).filter(function(d){return d.slice(0,7)===month;}).reduce(function(s,d){return s+sumRows(incomeRows,state.days[d]);},0); }
+      function outgoingFor(month) { return Object.keys(state.days).filter(function(d){return d.slice(0,7)===month;}).reduce(function(s,d){return s+sumRows(outgoingRows,state.days[d]);},0); }
+      function handleValueChange(event) {
+        var target=event.target;if(!target.dataset||!target.dataset.key)return;
+        var field=target.dataset.field,value=Number(target.value.replace(/,/g,'').trim());if(!Number.isFinite(value)||value<0){message.textContent=(field==='rate'?'Reference price':field==='qty'?'Quantity':'Amount')+' must be a valid number of zero or more.';return;}
+        var entryDate=dateInput.value;if(currentDate!==entryDate)loadDraft(entryDate);
+        var day=draftDay,row=incomeRows.concat(outgoingRows).filter(function(r){return r.key===target.dataset.key;})[0];if(!row)return;
+        if(!day.values[row.key])day.values[row.key]={}; day.values[row.key][field]=value;
+        draftDays[entryDate]=day;dirtyDays[entryDate]=true;
+        message.textContent='Daily changes are not submitted yet; submit this day to update the monthly totals.';
+        renderDaily();
+      }
+      function findGroup(id) { return incomeGroups.concat(outgoingGroups).filter(function(group){return group.id===id;})[0]; }
+      function handleSectionEdit(event) {
+        var target=event.target;if(!target.dataset)return;
+        if(target.dataset.sectionId&&target.dataset.itemKey) {
+          var group=findGroup(target.dataset.sectionId),items=group&&(group.rows||[]).concat(group.direct||[]);
+          var item=items&&items.filter(function(row){return row[0]===target.dataset.itemKey;})[0];
+          if(item&&target.value.trim()) { item[1]=target.value.trim(); rebuildRows(); save(); renderMonth(); }
+        } else if(target.dataset.sectionId) {
+          var section=findGroup(target.dataset.sectionId);
+          if(section&&target.value.trim()) {
+            section.title=target.value.trim(); rebuildRows(); save(); renderMonth();
+            var totalLabel=target.parentNode.parentNode.querySelector('.section-total span');
+            if(totalLabel)totalLabel.textContent=section.title+' total';
+          }
+        }
+      }
+      function handleSectionAction(event) {
+        var button=event.target;if(!button.dataset||!button.dataset.action)return;
+        var group=findGroup(button.dataset.sectionId);if(!group)return;
+        if(button.dataset.action==='toggle-edit') {
+          editingGroups[group.id]=!editingGroups[group.id];
+        } else if(button.dataset.action==='add-item') {
+          group.direct=group.direct||[];
+          group.direct.push(['custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),'New item','']);
+        } else if(button.dataset.action==='remove-item') {
+          group.archived=group.archived||[];
+          if(group.archived.indexOf(button.dataset.itemKey)===-1)group.archived.push(button.dataset.itemKey);
+        } else return;
+        rebuildRows();save();render();
+      }
+      safeLoad();
+      dateInput.value=today(); monthPicker.value=today().slice(0,7); loadDraft(dateInput.value);
+      dateInput.addEventListener('change',function(){loadDraft(dateInput.value);monthPicker.value=dateInput.value.slice(0,7);message.textContent=dirtyDays[currentDate]?'This day has unsubmitted changes.':' ';render();}); monthPicker.addEventListener('change',renderMonth);
+      document.getElementById('startBalance').addEventListener('change',function(){var n=Number(this.value);if(!Number.isFinite(n)||n<0){message.textContent='Opening balance must be zero or more.';this.value=state.startBalance.toFixed(2);return;}state.startBalance=n;save();render();});
+      document.getElementById('incomeGroups').addEventListener('change',handleValueChange); document.getElementById('outgoingGroups').addEventListener('change',handleValueChange);
+      document.getElementById('incomeGroups').addEventListener('change',handleSectionEdit); document.getElementById('outgoingGroups').addEventListener('change',handleSectionEdit);
+      document.getElementById('incomeGroups').addEventListener('click',handleSectionAction); document.getElementById('outgoingGroups').addEventListener('click',handleSectionAction);
+      document.getElementById('submitDay').addEventListener('click',function(){var submissionDate=dateInput.value;if(!submissionDate)return;if(currentDate!==submissionDate)loadDraft(submissionDate);state.days[submissionDate]=cloneDay(draftDay);delete draftDays[submissionDate];delete dirtyDays[submissionDate];monthPicker.value=submissionDate.slice(0,7);save();message.textContent='Day submitted; monthly totals updated.';render();});
+      document.getElementById('clearDay').addEventListener('click',function(){var selectedDate=dateInput.value;if(!selectedDate)return;currentDate=selectedDate;delete state.days[selectedDate];delete draftDays[selectedDate];delete dirtyDays[selectedDate];draftDay=blankDay();save();render();});
+      document.getElementById('printDay').addEventListener('click',function(){window.print();}); document.getElementById('printMonth').addEventListener('click',function(){window.print();}); document.getElementById('exportMonth').addEventListener('click',exportMonth);
+      window.addEventListener('beforeunload',function(event){if(Object.keys(dirtyDays).length){event.preventDefault();event.returnValue='';}});
+      render();
+    }());
+  </script>
+</body>
+</html>
