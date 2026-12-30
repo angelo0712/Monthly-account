@@ -330,6 +330,7 @@
         });
         document.getElementById('noDays').hidden=dates.length>0;
         var cats=document.getElementById('categoryRows');
+        cats.replaceChildren();
         dates.forEach(function(date) {
           var day=state.days[date];
           incomeRows.forEach(function(row) {
