@@ -1,8 +1,12 @@
 {
   "name": "monthly-cash-account",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline desktop cashbook for Windows and Linux",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/angelo0712/Monthly-account.git"
+  },
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
